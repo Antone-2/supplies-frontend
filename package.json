@@ -8,7 +8,8 @@
     "build": "vite build && npm run zip",
     "preview": "vite preview",
     "zip": "powershell Compress-Archive -Path ./dist/* -DestinationPath ./dist.zip",
-    "postinstall": "node -e \"try{require('fs').chmodSync('node_modules/.bin/vite',0o755)}catch(e){}\""
+    "postinstall": "node -e \"try{require('fs').chmodSync('node_modules/.bin/vite',0o755)}catch(e){}\"",
+    "optimize-images": "node scripts/optimize-images.mjs"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.10",
@@ -78,7 +79,10 @@
   "devDependencies": {
     "@rolldown/pluginutils": "^1.0.0-beta.41",
     "@vitejs/plugin-react": "^5.0.3",
+    "rollup-plugin-visualizer": "^5.14.0",
+    "sharp": "^0.33.5",
     "terser": "^5.44.1",
-    "vite": "^7.1.9"
+    "vite": "^7.1.9",
+    "vite-plugin-compression": "^0.5.1"
   }
 }

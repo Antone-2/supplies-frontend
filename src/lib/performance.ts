@@ -82,10 +82,9 @@ export const PreloadUtils = {
   preloadCriticalImages: async () => {
     const criticalImages = [
       '/medhelm-logo.svg',
-      '/assets/hero-Medhelm-supplies.jpg',
-      '/assets/hero-supplies.jpg',
-      '/assets/hero-laboratory.jpg',
-      '/assets/hero-delivery.jpg'
+      '/images/hero-lg.webp',
+      '/images/hero-md.webp',
+      '/images/hero-sm.webp'
     ];
 
     const promises = criticalImages.map(src => PreloadUtils.preloadImage(src, 'high'));

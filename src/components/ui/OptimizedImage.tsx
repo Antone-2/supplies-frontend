@@ -92,6 +92,10 @@ const OptimizedImage = ({
     const handleError = () => {
         setHasError(true);
         setIsLoaded(true);
+        // Try to use fallback image if the main image fails
+        if (src !== '/placeholder.svg') {
+            // Keep the broken image src but mark as error for placeholder display
+        }
     };
 
     // Default placeholder dimensions based on aspect ratio

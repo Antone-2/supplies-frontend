@@ -1,0 +1,117 @@
+# Medhelm Supplies - Performance Optimization
+# Apache .htaccess for caching and compression
+
+# Enable RewriteEngine for SPA fallback
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+    
+    # SPA Fallback: Serve index.html for all routes (except existing files)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.+)$ /index.html [L]
+</IfModule>
+
+# Enable compression
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json application/xml
+</IfModule>
+
+# Enable Brotli compression (if available)
+<IfModule mod_brotli.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/xml text/css text/javascript application/javascript application/json application/xml
+</IfModule>
+
+# Cache static assets
+<IfModule mod_expires.c>
+    ExpiresActive On
+    
+    # Images - cache for 1 year
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/gif "access plus 1 year"
+    ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/x-icon "access plus 1 year"
+    
+    # CSS/JS - cache for 1 month (versioned via Vite hash)
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    
+    # Fonts - cache for 1 year
+    ExpiresByType font/ttf "access plus 1 year"
+    ExpiresByType font/otf "access plus 1 year"
+    ExpiresByType font/woff "access plus 1 year"
+    ExpiresByType font/woff2 "access plus 1 year"
+    
+    # HTML - cache for 0 seconds (always check for updates)
+    ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+
+# Cache headers for static files
+<IfModule mod_headers.c>
+    # Cache static assets
+    <FilesMatch "\.(js|css|jpg|jpeg|png|gif|webp|svg|ico|woff|woff2|ttf|otf)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    
+    # Don't cache HTML
+    <FilesMatch "\.html$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+    </FilesMatch>
+    
+    # Preload critical assets - Commented out as hashes won't be replaced in static .htaccess
+    # Header set Link "</assets/js/vendor-[hash].js>; rel=preload; as=script"
+    # Header set Link "</assets/css/main-[hash].css>; rel=preload; as=style"
+</IfModule>
+
+# Enable HTTP/2 push for critical resources (optional - check server support)
+# Header set Link "</assets/js/vendor-react.js>; rel=preload; as=script; nopush"
+
+# =============================================
+# SECURITY HEADERS
+# =============================================
+<IfModule mod_headers.c>
+    # HTTP to HTTPS redirect (for Apache)
+    RewriteEngine On
+    RewriteCond %{HTTPS} off
+    RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+    
+    # Content Security Policy (CSP) - Protects against XSS and data injection
+    # Allow Google Fonts and self scripts/styles
+    Header set Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.google.com https://www.gstatic.com https://recaptcha.google.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob: http:; connect-src 'self' https: http:; frame-src https://www.google.com https://www.recaptcha.net https://www.google.com/recaptcha/; worker-src 'self' blob:;"
+    
+    # Strict Transport Security (HSTS) - Forces HTTPS connections
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+    
+    # X-Content-Type-Options - Prevents MIME type sniffing
+    Header always set X-Content-Type-Options "nosniff"
+    
+    # X-Frame-Options - Prevents clickjacking attacks
+    Header always set X-Frame-Options "SAMEORIGIN"
+    
+    # X-XSS Protection - Legacy but still helpful
+    Header always set X-XSS-Protection "1; mode=block"
+    
+    # Referrer Policy - Controls referrer information
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    
+    # Permissions Policy - Controls browser features
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+    
+    # Cross-Origin Resource Policy - for sharedArrayBuffer support (optional, can cause issues)
+    # Commented out to prevent font loading issues
+    # Header always set Cross-Origin-Resource-Policy "same-origin"
+    
+    # Remove ETag (we use Cache-Control instead)
+    Header unset ETag
+</IfModule>
+
+# Subresource Integrity (SRI) - Uncomment and update after building
+# Replace the hashes below with actual integrity hashes from your built assets
+# <IfModule mod_headers.c>
+#     # Main JavaScript bundle
+#     Header set X-Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-HASHHERE'"
+# </IfModule>
+
+FileETag None

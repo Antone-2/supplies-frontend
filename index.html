@@ -17,6 +17,7 @@
   <meta name="robots" content="index, follow" />
   <meta name="google-adsense-account" content="ca-pub-3858389345779368">
   <meta name="7searchppc" content="7456a2924a30934a1e26fa718ca52b7d" />
+  <meta name="msvalidate.01" content="76AF1C0FE88788529E023000A6C7EF51" />
 
   <link rel="canonical" href="https://medhelmsupplies.co.ke" />
 
@@ -25,14 +26,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://www.google.com" />
   <link rel="preconnect" href="https://www.gstatic.com" />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
 
-  <!-- Font loading handled by async CSS (font-display: swap prevents FOIT) -->
-
-  <!-- Performance: Preload critical JavaScript -->
-  <link rel="preload" as="script" href="/src/main.tsx" />
-
-  <!-- Performance: Preload hero image if available -->
-  <link rel="preload" as="image" href="/hero-laboratory.jpg" />
+  <!-- Performance: DNS prefetch for third-party domains -->
+  <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
+  <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
+  <link rel="dns-prefetch" href="https://www.google.com" />
+  <link rel="dns-prefetch" href="https://www.gstatic.com" />
 
   <!-- Critical CSS: Inline styles for above-the-fold content -->
   <style>
@@ -44,7 +44,7 @@
     }
 
     html {
-      font-family: system-ui, -apple-system, sans-serif;
+      font-family: 'Work Sans', system-ui, -apple-system, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -258,25 +258,49 @@
   <meta name="twitter:site" content="@medhelm_supplies" />
   <meta name="twitter:creator" content="@medhelm_supplies" />
 
-  <!-- Async load Google Fonts with swap for faster text display -->
-  <link rel="stylesheet"
+  <!-- Google Fonts - simple reliable loading -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
     href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&family=Work+Sans:wght@300;400;500;600;700&display=swap"
-    media="print" onload="this.media='all'" />
-  <noscript>
-    <link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&family=Work+Sans:wght@300;400;500;600;700&display=swap">
-  </noscript>
+    rel="stylesheet">
 
   <link rel="icon" type="image/svg+xml" href="/medhelm-logo.svg" />
   <link rel="manifest" href="/manifest.webmanifest" />
 
-  <!-- Performance: Defer non-critical JavaScript -->
-  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+  <!-- Lazy load third-party scripts -->
+  <script>
+    // Lazy load reCAPTCHA
+    window.addEventListener('scroll', function loadRecaptcha() {
+      window.removeEventListener('scroll', loadRecaptcha);
+      var script = document.createElement('script');
+      script.src = 'https://www.google.com/recaptcha/api.js';
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }, { passive: true });
+  </script>
 </head>
 
 <body>
   <div id="root"></div>
+  <!-- Main app script - defer for non-blocking loading -->
   <script type="module" src="/src/main.tsx"></script>
+
+  <!-- Register service worker for caching (non-blocking) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then(registration => {
+            console.log('SW registered:', registration.scope);
+          })
+          .catch(error => {
+            console.log('SW registration failed:', error);
+          });
+      });
+    }
+  </script>
 </body>
 
 </html>

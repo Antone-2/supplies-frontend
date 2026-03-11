@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Table,
   TableBody,
@@ -14,15 +15,11 @@ import {
 } from '@/components/ui/table';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Plus, Edit, Trash2, Package, Search, DollarSign, Star, Loader2, AlertCircle } from 'lucide-react';
+import { Trash2, Package, Search, DollarSign, Star, Loader2, AlertCircle, Plus, X } from 'lucide-react';
 import { Product } from '@/services/productService';
 import { useToast } from '@/hooks/use-toast';
-import { useProducts } from '@/context/ProductsContext';
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://supplies-backend.onrender.com/api/v1';
+const API_URL = import.meta.env.VITE_API_URL;
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -44,24 +41,6 @@ const parseErrorMessage = async (response: Response): Promise<string> => {
   }
 };
 
-// ── types ─────────────────────────────────────────────────────────────────────
-
-interface FormErrors {
-  name?: string;
-  price?: string;
-  category?: string;
-  description?: string;
-  countInStock?: string;
-}
-
-const emptyForm: Partial<Product> = {
-  inStock: true,
-  countInStock: 10,
-  discount: 0,
-  rating: 0,
-  reviews: 0,
-};
-
 // ── component ─────────────────────────────────────────────────────────────────
 
 const ProductsManager = () => {
@@ -75,25 +54,33 @@ const ProductsManager = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
 
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
   const [showRatingModal, setShowRatingModal] = useState(false);
-
-  const [editProduct, setEditProduct] = useState<Product | null>(null);
+  const [showAddProductModal, setShowAddProductModal] = useState(false);
   const [ratingProduct, setRatingProduct] = useState<Product | null>(null);
-
-  const [formData, setFormData] = useState<Partial<Product>>(emptyForm);
-  const [formErrors, setFormErrors] = useState<FormErrors>({});
-  const [discountAmount, setDiscountAmount] = useState<number>(0);
-  const [imagePreview, setImagePreview] = useState<string>('');
-  const [generatedSku, setGeneratedSku] = useState<string>('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
   const [ratingData, setRatingData] = useState({ rating: 0, reviews: 0 });
   const [ratingErrors, setRatingErrors] = useState<{ rating?: string; reviews?: string }>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Add Product Form State
+  const [newProduct, setNewProduct] = useState({
+    name: '',
+    description: '',
+    price: '',
+    originalPrice: '',
+    category: '',
+    subcategory: '',
+    brand: '',
+    sku: '',
+    countInStock: '0',
+    discount: '0',
+    weight: '',
+    isFeatured: false,
+    image: '',
+    images: [] as string[]
+  });
+  const [productErrors, setProductErrors] = useState<Record<string, string>>({});
 
   const { toast } = useToast();
-  const { refreshProducts: refreshGlobalProducts } = useProducts();
 
   // ── data fetching ────────────────────────────────────────────────────────────
 
@@ -147,26 +134,7 @@ const ProductsManager = () => {
     return matchesSearch && matchesCategory;
   });
 
-  // ── validation ────────────────────────────────────────────────────────────────
-
-  const validateForm = (): boolean => {
-    const errors: FormErrors = {};
-    if (!formData.name?.trim()) errors.name = 'Product name is required.';
-    if (!formData.price || formData.price <= 0) errors.price = 'Price must be greater than 0.';
-    if (!formData.category?.toString().trim()) errors.category = 'Please select a category.';
-    if (!formData.description?.trim()) errors.description = 'Description is required.';
-    if (formData.countInStock === undefined || formData.countInStock < 0) {
-      errors.countInStock = 'Stock quantity must be 0 or more.';
-    }
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  const clearFieldError = (field: keyof FormErrors) => {
-    setFormErrors(prev => { const next = { ...prev }; delete next[field]; return next; });
-  };
-
-  // ── helpers ───────────────────────────────────────────────────────────────────
+  // ── helpers ────────────────────────────────────────────────────────────────────
 
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES' }).format(amount);
@@ -175,35 +143,6 @@ const ProductsManager = () => {
 
   const totalInventoryValue = products.reduce((t, p) => t + (p.price || 0) * (p.countInStock || 0), 0);
 
-  const generateSKU = (name: string, brand: string, category: string) => {
-    const n = name.substring(0, 3).toUpperCase();
-    const b = brand ? brand.substring(0, 2).toUpperCase() : 'XX';
-    const c = category.substring(0, 2).toUpperCase();
-    return `${n}${b}${c}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
-  };
-
-  const updateSKU = (name: string, brand: string, category: string) => {
-    if (name && category) {
-      const sku = generateSKU(name, brand, category);
-      setGeneratedSku(sku);
-      setFormData(f => ({ ...f, sku }));
-    }
-  };
-
-  const calculateDiscountPercentage = (price?: number, amt?: number) =>
-    price && amt ? Math.round((amt / price) * 100) : 0;
-
-  const calculateFinalPrice = (price?: number, discountPct?: number) =>
-    price ? price * (1 - (discountPct || 0) / 100) : 0;
-
-  const resetForm = () => {
-    setFormData(emptyForm);
-    setFormErrors({});
-    setDiscountAmount(0);
-    setImagePreview('');
-    setGeneratedSku('');
-  };
-
   const getStatusBadge = (product: Product) => {
     if (!product.inStock) return <Badge variant="destructive">Out of Stock</Badge>;
     if (product.isNew) return <Badge className="bg-green-600 text-white">New</Badge>;
@@ -211,78 +150,6 @@ const ProductsManager = () => {
   };
 
   // ── CRUD handlers ─────────────────────────────────────────────────────────────
-
-  const handleAddProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!validateForm()) {
-      // Show error toast with validation summary
-      const errorFields = Object.keys(formErrors);
-      if (errorFields.length > 0) {
-        toast({
-          title: 'Validation Error',
-          description: `Please fix the following fields: ${errorFields.map(f => f.charAt(0).toUpperCase() + f.slice(1)).join(', ')}`,
-          variant: 'destructive'
-        });
-      }
-      return;
-    }
-    setIsSubmitting(true);
-    try {
-      const response = await fetch(`${API_URL}/admin/products`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify(formData),
-      });
-      if (!response.ok) throw new Error(await parseErrorMessage(response));
-      toast({ title: 'Product Added', description: `${formData.name} has been created successfully.` });
-      setShowAddModal(false);
-      resetForm();
-      await fetchProducts(); // re-fetch to get authoritative server data
-      // Also refresh global products context
-      refreshGlobalProducts();
-    } catch (error: any) {
-      toast({ title: 'Failed to Add Product', description: error.message, variant: 'destructive' });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleEditProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editProduct) return;
-    if (!validateForm()) {
-      // Show error toast with validation summary
-      const errorFields = Object.keys(formErrors);
-      if (errorFields.length > 0) {
-        toast({
-          title: 'Validation Error',
-          description: `Please fix the following fields: ${errorFields.map(f => f.charAt(0).toUpperCase() + f.slice(1)).join(', ')}`,
-          variant: 'destructive'
-        });
-      }
-      return;
-    }
-    setIsSubmitting(true);
-    try {
-      const response = await fetch(`${API_URL}/admin/products/${editProduct.id}`, {
-        method: 'PUT',
-        headers: authHeaders(),
-        body: JSON.stringify(formData),
-      });
-      if (!response.ok) throw new Error(await parseErrorMessage(response));
-      toast({ title: 'Product Updated', description: `${formData.name} has been updated successfully.` });
-      setShowEditModal(false);
-      setEditProduct(null);
-      resetForm();
-      await fetchProducts(); // re-fetch to get authoritative server data
-      // Also refresh global products context
-      refreshGlobalProducts();
-    } catch (error: any) {
-      toast({ title: 'Failed to Update Product', description: error.message, variant: 'destructive' });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
 
   const handleDeleteProduct = async (productId: string) => {
     if (!window.confirm('Are you sure you want to delete this product?')) return;
@@ -327,276 +194,89 @@ const ProductsManager = () => {
     }
   };
 
-  // ── field error component ─────────────────────────────────────────────────────
+  // ── Add Product handlers ─────────────────────────────────────────────────────
 
-  const FieldError = ({ msg }: { msg?: string }) =>
-    msg ? (
-      <p className="flex items-center gap-1 text-xs text-red-600 mt-1">
-        <AlertCircle className="h-3 w-3 flex-shrink-0" />
-        {msg}
-      </p>
-    ) : null;
+  const handleAddProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
 
-  // ── product form fields (shared between Add & Edit) ───────────────────────────
+    if (!newProduct.name.trim()) errors.name = 'Product name is required';
+    if (!newProduct.price || parseFloat(newProduct.price) < 0) errors.price = 'Valid price is required';
+    if (!newProduct.category) errors.category = 'Category is required';
 
-  const ProductFormFields = () => (
-    <>
-      {/* Basic Information */}
-      <div className="bg-slate-50/50 rounded-lg p-4 sm:p-6 border border-slate-200/60">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-            <Package className="w-4 h-4 text-blue-600" />
-          </div>
-          <h3 className="text-lg font-semibold">Basic Information</h3>
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-          <div className="space-y-1">
-            <Label htmlFor="product-name" className="text-sm font-medium">Product Name <span className="text-red-500">*</span></Label>
-            <Input
-              id="product-name"
-              placeholder="e.g., Digital Blood Pressure Monitor"
-              value={formData.name || ''}
-              onChange={e => {
-                setFormData(f => ({ ...f, name: e.target.value }));
-                clearFieldError('name');
-                updateSKU(e.target.value, formData.brand || '', formData.category || '');
-              }}
-              className={`h-11 ${formErrors.name ? 'border-red-400 focus:border-red-400' : ''}`}
-            />
-            <FieldError msg={formErrors.name} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="product-brand" className="text-sm font-medium">Brand</Label>
-            <Input
-              id="product-brand"
-              placeholder="e.g., Omron, 3M Littmann"
-              value={formData.brand || ''}
-              onChange={e => {
-                setFormData(f => ({ ...f, brand: e.target.value }));
-                updateSKU(formData.name || '', e.target.value, formData.category || '');
-              }}
-              className="h-11"
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mt-4">
-          <div className="space-y-1">
-            <Label className="text-sm font-medium">Category <span className="text-red-500">*</span></Label>
-            <Select
-              value={formData.category || ''}
-              onValueChange={value => {
-                setFormData(f => ({ ...f, category: value }));
-                clearFieldError('category');
-                updateSKU(formData.name || '', formData.brand || '', value);
-              }}
-            >
-              <SelectTrigger className={`h-11 ${formErrors.category ? 'border-red-400' : ''}`}>
-                <SelectValue placeholder="Select a category" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories.map(cat => (
-                  <SelectItem key={cat._id || cat.name} value={cat.name}>{cat.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldError msg={formErrors.category} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="product-sku" className="text-sm font-medium">SKU (Auto-generated)</Label>
-            <Input
-              id="product-sku"
-              placeholder="Will be auto-generated"
-              value={generatedSku || formData.sku || ''}
-              onChange={e => setFormData(f => ({ ...f, sku: e.target.value }))}
-              className="h-11 font-mono text-sm bg-slate-100"
-            />
-          </div>
-        </div>
-      </div>
+    if (Object.keys(errors).length > 0) {
+      setProductErrors(errors);
+      return;
+    }
 
-      {/* Pricing & Inventory */}
-      <div className="bg-green-50/50 rounded-lg p-4 sm:p-6 border border-green-200/60">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-            <DollarSign className="w-4 h-4 text-green-600" />
-          </div>
-          <h3 className="text-lg font-semibold">Pricing & Inventory</h3>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-          <div className="space-y-1">
-            <Label htmlFor="product-price" className="text-sm font-medium">Price (KES) <span className="text-red-500">*</span></Label>
-            <Input
-              id="product-price"
-              type="number"
-              placeholder="0.00"
-              min="0"
-              step="0.01"
-              value={formData.price?.toString() || ''}
-              onChange={e => {
-                setFormData(f => ({ ...f, price: Number(e.target.value) }));
-                clearFieldError('price');
-              }}
-              className={`h-11 ${formErrors.price ? 'border-red-400 focus:border-red-400' : ''}`}
-            />
-            <FieldError msg={formErrors.price} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="product-discount" className="text-sm font-medium">Discount Amount (KES)</Label>
-            <Input
-              id="product-discount"
-              type="number"
-              placeholder="0.00"
-              min="0"
-              step="0.01"
-              value={discountAmount.toString()}
-              onChange={e => {
-                const val = Number(e.target.value);
-                setDiscountAmount(val);
-                setFormData(f => ({ ...f, discount: calculateDiscountPercentage(f.price, val) }));
-              }}
-              className="h-11"
-            />
-            {discountAmount > 0 && formData.price && (
-              <p className="text-xs text-green-600">
-                {calculateDiscountPercentage(formData.price, discountAmount)}% off
-              </p>
-            )}
-          </div>
-          <div className="space-y-1">
-            <Label className="text-sm font-medium">Final Price (KES)</Label>
-            <Input
-              value={formData.price ? formatCurrency(calculateFinalPrice(formData.price, formData.discount || 0)) : '—'}
-              readOnly
-              className="bg-green-50 border-green-200 font-semibold text-green-700 h-11"
-            />
-          </div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mt-4">
-          <div className="space-y-1">
-            <Label htmlFor="product-stock" className="text-sm font-medium">Stock Quantity <span className="text-red-500">*</span></Label>
-            <Input
-              id="product-stock"
-              type="number"
-              placeholder="e.g., 50"
-              min="0"
-              value={formData.countInStock?.toString() || ''}
-              onChange={e => {
-                setFormData(f => ({ ...f, countInStock: Number(e.target.value) }));
-                clearFieldError('countInStock');
-              }}
-              className={`h-11 ${formErrors.countInStock ? 'border-red-400' : ''}`}
-            />
-            <FieldError msg={formErrors.countInStock} />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="product-weight" className="text-sm font-medium">Weight (kg)</Label>
-            <Input
-              id="product-weight"
-              type="number"
-              placeholder="e.g., 0.5"
-              min="0"
-              step="0.01"
-              value={formData.weight?.toString() || ''}
-              onChange={e => setFormData(f => ({ ...f, weight: Number(e.target.value) }))}
-              className="h-11"
-            />
-          </div>
-        </div>
-      </div>
+    setIsSubmitting(true);
+    try {
+      // Auto-calculate discount based on selling price and original price
+      const sellingPrice = parseFloat(newProduct.price);
+      const originalPrice = parseFloat(newProduct.originalPrice);
+      const calculatedDiscount = originalPrice > sellingPrice && sellingPrice > 0
+        ? Math.round(((originalPrice - sellingPrice) / originalPrice) * 100)
+        : 0;
 
-      {/* Media & Description */}
-      <div className="bg-purple-50/50 rounded-lg p-4 sm:p-6 border border-purple-200/60">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
-            <Star className="w-4 h-4 text-purple-600" />
-          </div>
-          <h3 className="text-lg font-semibold">Media & Description</h3>
-        </div>
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <Label htmlFor="product-image" className="text-sm font-medium">Image URL</Label>
-              <Input
-                id="product-image"
-                placeholder="https://example.com/image.jpg"
-                value={formData.image || ''}
-                onChange={e => {
-                  setFormData(f => ({ ...f, image: e.target.value }));
-                  setImagePreview(e.target.value);
-                }}
-                className="h-11"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="product-description" className="text-sm font-medium">
-                Description <span className="text-red-500">*</span>
-              </Label>
-              <Textarea
-                id="product-description"
-                placeholder="Enter detailed product description..."
-                value={formData.description || ''}
-                onChange={e => {
-                  setFormData(f => ({ ...f, description: e.target.value }));
-                  clearFieldError('description');
-                }}
-                rows={5}
-                className={`resize-none ${formErrors.description ? 'border-red-400' : ''}`}
-              />
-              <FieldError msg={formErrors.description} />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label className="text-sm font-medium">Image Preview</Label>
-            <div className="border-2 border-dashed border-purple-200 rounded-xl p-6 text-center min-h-[240px] flex flex-col items-center justify-center bg-white/50">
-              {imagePreview || formData.image ? (
-                <img
-                  src={imagePreview || formData.image}
-                  alt="Product preview"
-                  className="max-w-full max-h-48 object-contain rounded-lg shadow-sm"
-                  onError={() => setImagePreview('')}
-                />
-              ) : (
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                    <Package className="h-8 w-8 text-purple-400" />
-                  </div>
-                  <p className="text-sm text-gray-600 font-medium">Image preview</p>
-                  <p className="text-xs text-gray-500 mt-1">Enter URL above to see preview</p>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      const productData = {
+        name: newProduct.name.trim(),
+        description: newProduct.description.trim(),
+        price: sellingPrice,
+        originalPrice: originalPrice || undefined,
+        category: newProduct.category,
+        subcategory: newProduct.subcategory.trim() || undefined,
+        brand: newProduct.brand.trim() || undefined,
+        sku: newProduct.sku.trim() || undefined,
+        countInStock: parseInt(newProduct.countInStock) || 0,
+        discount: calculatedDiscount,
+        weight: newProduct.weight ? parseFloat(newProduct.weight) : undefined,
+        isFeatured: newProduct.isFeatured,
+        featured: newProduct.isFeatured,
+        image: newProduct.image,
+        images: newProduct.images.length > 0 ? newProduct.images : undefined,
+      };
 
-      {/* Product Settings */}
-      <div className="bg-orange-50/50 rounded-lg p-4 sm:p-6 border border-orange-200/60">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
-            <Edit className="w-4 h-4 text-orange-600" />
-          </div>
-          <h3 className="text-lg font-semibold">Product Settings</h3>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {[
-            { id: 'in-stock', label: 'In Stock', field: 'inStock' },
-            { id: 'is-new', label: 'New Product', field: 'isNew' },
-            { id: 'is-featured', label: 'Featured', field: 'isFeatured' },
-            { id: 'featured', label: 'Homepage', field: 'featured' },
-          ].map(({ id, label, field }) => (
-            <div key={id} className="flex items-center space-x-3 p-3 bg-white rounded-lg border border-orange-100 hover:border-orange-200 transition-colors">
-              <Checkbox
-                id={id}
-                checked={!!(formData as any)[field]}
-                onCheckedChange={checked => setFormData(f => ({ ...f, [field]: !!checked }))}
-              />
-              <Label htmlFor={id} className="text-sm font-medium cursor-pointer">{label}</Label>
-            </div>
-          ))}
-        </div>
-      </div>
-    </>
-  );
+      const response = await fetch(`${API_URL}/admin/products`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(productData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || errorData.error || await parseErrorMessage(response));
+      }
+
+      toast({ title: 'Product Added', description: 'Product has been added successfully and is now available in the store.' });
+      setShowAddProductModal(false);
+      resetNewProductForm();
+      await fetchProducts();
+    } catch (error: any) {
+      toast({ title: 'Failed to Add Product', description: error.message, variant: 'destructive' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const resetNewProductForm = () => {
+    setNewProduct({
+      name: '',
+      description: '',
+      price: '',
+      originalPrice: '',
+      category: '',
+      subcategory: '',
+      brand: '',
+      sku: '',
+      countInStock: '0',
+      discount: '0',
+      weight: '',
+      isFeatured: false,
+      image: '',
+      images: []
+    });
+    setProductErrors({});
+  };
 
   // ── render ────────────────────────────────────────────────────────────────────
 
@@ -620,7 +300,7 @@ const ProductsManager = () => {
           <div className="absolute inset-0 bg-black/10" />
           <div className="absolute -top-10 -right-10 w-40 h-40 bg-white/10 rounded-full blur-3xl" />
           <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-white/5 rounded-full blur-2xl" />
-          <div className="relative flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+          <div className="relative flex items-start justify-between">
             <div>
               <h1 className="text-4xl font-bold flex items-center gap-3 mb-2">
                 <div className="p-2 bg-white/20 rounded-xl backdrop-blur-sm">
@@ -631,10 +311,10 @@ const ProductsManager = () => {
               <p className="text-blue-100 text-lg">Manage your medical supplies inventory</p>
             </div>
             <Button
-              onClick={() => { resetForm(); setShowAddModal(true); }}
-              className="flex items-center gap-2 bg-white text-blue-600 hover:bg-blue-50 shadow-lg"
+              onClick={() => setShowAddProductModal(true)}
+              className="bg-white text-blue-600 hover:bg-blue-50 font-semibold px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 flex items-center gap-2"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-5 w-5" />
               Add Product
             </Button>
           </div>
@@ -715,10 +395,12 @@ const ProductsManager = () => {
             )}
             <div className="flex flex-col sm:flex-row gap-6">
               <div className="flex-1">
-                <Label className="text-sm font-semibold text-gray-700 mb-2 block">Search Products</Label>
+                <Label htmlFor="search-products" className="text-sm font-semibold text-gray-700 mb-2 block">Search Products</Label>
                 <div className="relative group">
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
                   <Input
+                    id="search-products"
+                    name="searchProducts"
                     placeholder="Search by name or brand..."
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
@@ -727,8 +409,10 @@ const ProductsManager = () => {
                 </div>
               </div>
               <div className="sm:w-64">
-                <Label className="text-sm font-semibold text-gray-700 mb-2 block">Category</Label>
+                <Label htmlFor="filter-category" className="text-sm font-semibold text-gray-700 mb-2 block">Category</Label>
                 <select
+                  id="filter-category"
+                  name="filterCategory"
                   value={selectedCategory}
                   onChange={e => setSelectedCategory(e.target.value)}
                   className="w-full h-12 px-4 border-2 border-gray-200 bg-white/50 rounded-xl text-sm"
@@ -762,9 +446,6 @@ const ProductsManager = () => {
               <div className="flex flex-col items-center justify-center py-16">
                 <Package className="h-12 w-12 text-gray-300 mb-4" />
                 <p className="text-gray-500">No products found</p>
-                <Button onClick={() => { resetForm(); setShowAddModal(true); }} className="mt-4" variant="outline">
-                  <Plus className="h-4 w-4 mr-2" /> Add Your First Product
-                </Button>
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -822,26 +503,6 @@ const ProductsManager = () => {
                           <div className="flex justify-end gap-1">
                             <Button
                               variant="ghost" size="sm"
-                              className="h-8 w-8 p-0 hover:bg-blue-100 hover:text-blue-700"
-                              title="Edit"
-                              onClick={() => {
-                                setEditProduct(product);
-                                setFormData(product);
-                                setImagePreview(product.image || '');
-                                setGeneratedSku(product.sku || '');
-                                setDiscountAmount(
-                                  product.price && product.discount
-                                    ? Math.round((product.discount / 100) * product.price)
-                                    : 0
-                                );
-                                setFormErrors({});
-                                setShowEditModal(true);
-                              }}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost" size="sm"
                               className="h-8 w-8 p-0 hover:bg-yellow-100 hover:text-yellow-700"
                               title="Update Rating"
                               onClick={() => {
@@ -872,74 +533,6 @@ const ProductsManager = () => {
           </CardContent>
         </Card>
 
-        {/* ── Add Product Modal ── */}
-        <Dialog open={showAddModal} onOpenChange={open => { if (!isSubmitting) { setShowAddModal(open); if (!open) resetForm(); } }}>
-          <DialogContent className="max-w-5xl max-h-[95vh] overflow-y-auto bg-gradient-to-br from-white via-blue-50/30 to-indigo-50/30 border-0 shadow-2xl">
-            <DialogHeader className="pb-6 border-b border-gray-200/50">
-              <DialogTitle className="text-2xl font-bold flex items-center gap-3 text-gray-800">
-                <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg">
-                  <Plus className="w-6 h-6 text-white" />
-                </div>
-                Add New Product
-              </DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleAddProduct} noValidate className="space-y-6 pt-2">
-              <ProductFormFields />
-              <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end pt-6 border-t border-gray-200">
-                <Button
-                  type="button" variant="outline"
-                  className="w-full sm:w-auto h-11"
-                  disabled={isSubmitting}
-                  onClick={() => { setShowAddModal(false); resetForm(); }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full sm:w-auto min-w-[140px] h-11 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700"
-                >
-                  {isSubmitting ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Saving...</> : <><Plus className="h-4 w-4 mr-2" />Add Product</>}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-
-        {/* ── Edit Product Modal ── */}
-        <Dialog open={showEditModal} onOpenChange={open => { if (!isSubmitting) { setShowEditModal(open); if (!open) { setEditProduct(null); resetForm(); } } }}>
-          <DialogContent className="max-w-5xl max-h-[95vh] overflow-y-auto bg-gradient-to-br from-white via-amber-50/30 to-orange-50/30 border-0 shadow-2xl">
-            <DialogHeader className="pb-6 border-b border-gray-200/50">
-              <DialogTitle className="text-2xl font-bold flex items-center gap-3 text-gray-800">
-                <div className="w-10 h-10 bg-gradient-to-br from-amber-500 to-orange-600 rounded-xl flex items-center justify-center shadow-lg">
-                  <Edit className="w-6 h-6 text-white" />
-                </div>
-                Edit Product
-              </DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleEditProduct} noValidate className="space-y-6 pt-2">
-              <ProductFormFields />
-              <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end pt-6 border-t border-gray-200">
-                <Button
-                  type="button" variant="outline"
-                  className="w-full sm:w-auto h-11"
-                  disabled={isSubmitting}
-                  onClick={() => { setShowEditModal(false); setEditProduct(null); resetForm(); }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full sm:w-auto min-w-[140px] h-11 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700"
-                >
-                  {isSubmitting ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Saving...</> : <><Edit className="h-4 w-4 mr-2" />Save Changes</>}
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
-
         {/* ── Rating Modal ── */}
         <Dialog open={showRatingModal} onOpenChange={open => { if (!isSubmitting) { setShowRatingModal(open); if (!open) { setRatingProduct(null); setRatingErrors({}); } } }}>
           <DialogContent className="bg-gradient-to-br from-white via-yellow-50/30 to-amber-50/30 border-0 shadow-2xl">
@@ -955,7 +548,7 @@ const ProductsManager = () => {
               <div className="space-y-1">
                 <Label htmlFor="rating">Rating (0 – 5)</Label>
                 <Input
-                  id="rating" type="number" min="0" max="5" step="0.1"
+                  id="rating" name="rating" type="number" min="0" max="5" step="0.1"
                   value={ratingData.rating.toString()}
                   onChange={e => { setRatingData(p => ({ ...p, rating: parseFloat(e.target.value) || 0 })); setRatingErrors(p => ({ ...p, rating: undefined })); }}
                   className={ratingErrors.rating ? 'border-red-400' : ''}
@@ -965,7 +558,7 @@ const ProductsManager = () => {
               <div className="space-y-1">
                 <Label htmlFor="reviews">Number of Reviews</Label>
                 <Input
-                  id="reviews" type="number" min="0"
+                  id="reviews" name="reviews" type="number" min="0"
                   value={ratingData.reviews.toString()}
                   onChange={e => { setRatingData(p => ({ ...p, reviews: parseInt(e.target.value) || 0 })); setRatingErrors(p => ({ ...p, reviews: undefined })); }}
                   className={ratingErrors.reviews ? 'border-red-400' : ''}
@@ -977,6 +570,131 @@ const ProductsManager = () => {
                 <Button type="submit" disabled={isSubmitting}>
                   {isSubmitting ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Saving...</> : 'Update Rating'}
                 </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* ── Add Product Modal ── */}
+        <Dialog open={showAddProductModal} onOpenChange={open => { if (!isSubmitting) { setShowAddProductModal(open); if (!open) resetNewProductForm(); } }}>
+          <DialogContent className="bg-gradient-to-br from-white via-blue-50/30 to-indigo-50/30 border-0 shadow-2xl max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader className="pb-4 border-b border-gray-200/50">
+              <DialogTitle className="text-xl font-bold flex items-center gap-2 text-gray-800">
+                <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-lg flex items-center justify-center shadow-lg">
+                  <Plus className="w-5 h-5 text-white" />
+                </div>
+                Add New Product
+              </DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleAddProduct} noValidate className="space-y-4 pt-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="productName">Product Name <span className="text-red-500">*</span></Label>
+                  <Input id="productName" placeholder="e.g., Digital Thermometer Pro" value={newProduct.name} onChange={e => { setNewProduct(p => ({ ...p, name: e.target.value })); setProductErrors(p => ({ ...p, name: '' })); }} className={productErrors.name ? 'border-red-400' : ''} />
+                  {productErrors.name && <p className="flex items-center gap-1 text-xs text-red-600"><AlertCircle className="h-3 w-3" />{productErrors.name}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="productBrand">Brand</Label>
+                  <Input id="productBrand" placeholder="e.g., Omron, MedTech" value={newProduct.brand} onChange={e => setNewProduct(p => ({ ...p, brand: e.target.value }))} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="productDescription">Description</Label>
+                <Textarea id="productDescription" placeholder="Describe the product features..." value={newProduct.description} onChange={e => setNewProduct(p => ({ ...p, description: e.target.value }))} rows={3} />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="productCategory">Category <span className="text-red-500">*</span></Label>
+                  <select id="productCategory" value={newProduct.category} onChange={e => { setNewProduct(p => ({ ...p, category: e.target.value })); setProductErrors(p => ({ ...p, category: '' })); }} className={`w-full h-10 px-3 border-2 border-gray-200 bg-white rounded-lg text-sm ${productErrors.category ? 'border-red-400' : ''}`}>
+                    <option value="">Select Category</option>
+                    {categories.map(cat => (<option key={cat._id || cat.name} value={cat.name}>{cat.name}</option>))}
+                  </select>
+                  {productErrors.category && <p className="flex items-center gap-1 text-xs text-red-600"><AlertCircle className="h-3 w-3" />{productErrors.category}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="productSubcategory">Subcategory</Label>
+                  <Input id="productSubcategory" placeholder="e.g., Diagnostic" value={newProduct.subcategory} onChange={e => setNewProduct(p => ({ ...p, subcategory: e.target.value }))} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="productSku">SKU</Label>
+                  <Input id="productSku" placeholder="e.g., TH-001" value={newProduct.sku} onChange={e => setNewProduct(p => ({ ...p, sku: e.target.value }))} />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="productPrice">Selling Price (KES) <span className="text-red-500">*</span></Label>
+                  <Input id="productPrice" type="number" min="0" step="0.01" placeholder="0.00" value={newProduct.price} onChange={e => { setNewProduct(p => ({ ...p, price: e.target.value })); setProductErrors(p => ({ ...p, price: '' })); }} className={productErrors.price ? 'border-red-400' : ''} />
+                  {productErrors.price && <p className="flex items-center gap-1 text-xs text-red-600"><AlertCircle className="h-3 w-3" />{productErrors.price}</p>}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="productOriginalPrice">Original Price (KES)</Label>
+                  <Input id="productOriginalPrice" type="number" min="0" step="0.01" placeholder="0.00" value={newProduct.originalPrice} onChange={e => setNewProduct(p => ({ ...p, originalPrice: e.target.value }))} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Discount</Label>
+                  {(() => {
+                    const selling = parseFloat(newProduct.price) || 0;
+                    const original = parseFloat(newProduct.originalPrice) || 0;
+                    const discount = original > selling && selling > 0 ? Math.round(((original - selling) / original) * 100) : 0;
+                    return (
+                      <div className={`flex items-center justify-center h-10 rounded-lg font-bold text-lg ${discount > 0 ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-400'}`}>
+                        {discount > 0 ? `${discount}% OFF` : 'No Discount'}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="productStock">Stock Quantity</Label>
+                  <Input id="productStock" type="number" min="0" placeholder="0" value={newProduct.countInStock} onChange={e => setNewProduct(p => ({ ...p, countInStock: e.target.value }))} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="productWeight">Weight (kg)</Label>
+                  <Input id="productWeight" type="number" min="0" step="0.01" placeholder="0.00" value={newProduct.weight} onChange={e => setNewProduct(p => ({ ...p, weight: e.target.value }))} />
+                </div>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-medium">Featured Product</Label>
+                    <div className={`relative inline-flex h-8 w-14 items-center rounded-full transition-colors cursor-pointer ${newProduct.isFeatured ? 'bg-blue-600' : 'bg-gray-300'}`}
+                      onClick={() => setNewProduct(p => ({ ...p, isFeatured: !p.isFeatured }))}
+                    >
+                      <span className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-md transition-transform ${newProduct.isFeatured ? 'translate-x-6' : 'translate-x-1'}`} />
+                    </div>
+                  </div>
+                  <p className="text-xs text-gray-500">Featured products appear in the main store's featured section</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="productImage">Product Image URL</Label>
+                <Input
+                  id="productImage"
+                  type="url"
+                  placeholder="https://example.com/image.jpg"
+                  value={newProduct.image}
+                  onChange={e => setNewProduct(p => ({ ...p, image: e.target.value }))}
+                />
+                {newProduct.image && (
+                  <div className="relative inline-block mt-2">
+                    <img
+                      src={newProduct.image}
+                      alt="Product preview"
+                      className="w-32 h-32 object-cover rounded-lg border"
+                      onError={e => { (e.target as HTMLImageElement).src = '/placeholder.svg'; }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setNewProduct(p => ({ ...p, image: '' }))}
+                      className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="flex gap-2 justify-end pt-4 border-t border-gray-200">
+                <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => { setShowAddProductModal(false); resetNewProductForm(); }}>Cancel</Button>
+                <Button type="submit" disabled={isSubmitting}>{isSubmitting ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Adding Product...</> : <><Package className="h-4 w-4 mr-2" />Add Product</>}</Button>
               </div>
             </form>
           </DialogContent>

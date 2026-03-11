@@ -339,7 +339,7 @@ class ProductService {
     const primaryImage =
       apiProduct.image ||
       normalizedImages[0] ||
-      '/placeholder-product.jpg';
+      '/placeholder.svg';
 
     return {
       ...apiProduct,

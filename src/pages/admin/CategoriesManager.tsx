@@ -274,7 +274,11 @@ const CategoriesManager = () => {
             </Card>
 
             <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-                <DialogContent className="bg-gradient-to-br from-white via-purple-50/30 to-pink-50/30 border-0 shadow-2xl backdrop-blur-xl max-w-md">
+                <DialogContent
+                    className="bg-gradient-to-br from-white via-purple-50/30 to-pink-50/30 border-0 shadow-2xl backdrop-blur-xl max-w-md"
+                    onEscapeKeyDown={(e) => e.preventDefault()}
+                    onPointerDownOutside={(e) => e.preventDefault()}
+                >
                     <DialogHeader className="pb-4 border-b border-gray-200/50">
                         <DialogTitle className="text-xl font-bold flex items-center gap-2 text-gray-800">
                             <div className="w-8 h-8 bg-gradient-to-br from-purple-500 to-pink-600 rounded-lg flex items-center justify-center shadow-lg">
@@ -294,6 +298,7 @@ const CategoriesManager = () => {
                             <Label htmlFor="category-name" className="text-sm font-semibold text-gray-700">Category Name *</Label>
                             <Input
                                 id="category-name"
+                                name="categoryName"
                                 type="text"
                                 placeholder="e.g., Medical Equipment"
                                 value={formData.name}
@@ -306,6 +311,7 @@ const CategoriesManager = () => {
                             <Label htmlFor="category-description" className="text-sm font-semibold text-gray-700">Description</Label>
                             <Textarea
                                 id="category-description"
+                                name="categoryDescription"
                                 placeholder="Enter category description..."
                                 value={formData.description}
                                 onChange={e => setFormData(f => ({ ...f, description: e.target.value }))}
@@ -336,7 +342,11 @@ const CategoriesManager = () => {
             </Dialog>
 
             <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
-                <DialogContent className="bg-gradient-to-br from-white via-amber-50/30 to-orange-50/30 border-0 shadow-2xl backdrop-blur-xl max-w-md">
+                <DialogContent
+                    className="bg-gradient-to-br from-white via-amber-50/30 to-orange-50/30 border-0 shadow-2xl backdrop-blur-xl max-w-md"
+                    onEscapeKeyDown={(e) => e.preventDefault()}
+                    onPointerDownOutside={(e) => e.preventDefault()}
+                >
                     <DialogHeader className="pb-4 border-b border-gray-200/50">
                         <DialogTitle className="text-xl font-bold flex items-center gap-2 text-gray-800">
                             <div className="w-8 h-8 bg-gradient-to-br from-amber-500 to-orange-600 rounded-lg flex items-center justify-center shadow-lg">
@@ -356,6 +366,7 @@ const CategoriesManager = () => {
                             <Label htmlFor="edit-category-name" className="text-sm font-semibold text-gray-700">Category Name *</Label>
                             <Input
                                 id="edit-category-name"
+                                name="editCategoryName"
                                 type="text"
                                 placeholder="e.g., Medical Equipment"
                                 value={formData.name}
@@ -368,6 +379,7 @@ const CategoriesManager = () => {
                             <Label htmlFor="edit-category-description" className="text-sm font-semibold text-gray-700">Description</Label>
                             <Textarea
                                 id="edit-category-description"
+                                name="editCategoryDescription"
                                 placeholder="Enter category description..."
                                 value={formData.description}
                                 onChange={e => setFormData(f => ({ ...f, description: e.target.value }))}
