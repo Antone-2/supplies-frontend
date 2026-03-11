@@ -1,0 +1,32 @@
+# Robots.txt for Medhelm Supplies
+# https://www.medhelmsupplies.co.ke
+
+User-agent: *
+Allow: /
+
+# Sitemap location
+Sitemap: https://medhelmsupplies.co.ke/sitemap.xml
+
+# Disallow sensitive endpoints
+Disallow: /api/
+Disallow: /admin/
+Disallow: /auth/
+Disallow: /cart/
+Disallow: /checkout/
+Disallow: /orders/
+Disallow: /*?*
+
+# Crawl-delay for politeness
+Crawl-delay: 1
+
+# Googlebot specific rules
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+# Bingbot specific rules
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
